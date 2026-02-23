@@ -4,6 +4,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const tableBody = document.getElementById('rent-table-body');
     const totalAmountSpan = document.getElementById('total-amount');
     const backupBtn = document.getElementById('backup-btn');
+    const importCsvBtn = document.getElementById('import-csv-btn');
+    const csvFileInput = document.getElementById('csv-file-input');
     const exportPdfBtn = document.getElementById('export-pdf-btn');
     const saveBtn = document.getElementById('save-btn');
     const sortSelect = document.getElementById('sort-select');
@@ -47,6 +49,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Event Listeners for Data
     rentForm.addEventListener('submit', handleSaveRecord);
     backupBtn.addEventListener('click', handleBackupCSV);
+    importCsvBtn.addEventListener('click', () => csvFileInput.click());
+    csvFileInput.addEventListener('change', handleImportCSV);
     exportPdfBtn.addEventListener('click', handleExportPDF);
     if (sortSelect) sortSelect.addEventListener('change', () => {
         renderRecords();
@@ -434,6 +438,104 @@ document.addEventListener('DOMContentLoaded', () => {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+    }
+
+    // Import from CSV
+    function handleImportCSV(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (event) {
+            const result = event.target.result;
+            // Handle optional BOM (\ufeff)
+            const text = result.replace(/^\uFEFF/, '');
+
+            const lines = text.split('\n');
+            // Remove 'sep=,' if it exists on line 0
+            if (lines[0] && lines[0].trim() === 'sep=,') {
+                lines.shift();
+            }
+
+            if (lines.length < 2) {
+                alert('The CSV file appears to be empty or invalid.');
+                return;
+            }
+
+            // Skip Header row
+            lines.shift();
+
+            const importedRecords = [];
+            const timestamp = Date.now();
+
+            lines.forEach((line, index) => {
+                const trimmedLine = line.trim();
+                // Skip empty lines or the 'Total Paid' footer row
+                if (!trimmedLine || trimmedLine.includes('"Total Paid:"') || trimmedLine.includes('Total Paid:')) return;
+
+                // Simple regex to split by comma, respecting quotes
+                const columns = [];
+                const regex = /(".*?"|[^",\s]+)(?=\s*,|\s*$)/g;
+                let match;
+
+                // If regex approach is brittle with empty columns, here's a stable manual parser:
+                let inQuotes = false;
+                let currentValue = '';
+                const values = [];
+                for (let i = 0; i < trimmedLine.length; i++) {
+                    const char = trimmedLine[i];
+                    if (char === '"') {
+                        inQuotes = !inQuotes;
+                    } else if (char === ',' && !inQuotes) {
+                        values.push(currentValue);
+                        currentValue = '';
+                    } else {
+                        currentValue += char;
+                    }
+                }
+                values.push(currentValue); // push last value
+
+                // We expect 6 columns based on our export: 'Entry Date', 'Tenant Name', 'Tenant ID', 'Rent Start Date', 'Rent End Date', 'Amount Paid (VND)'
+                if (values.length >= 6) {
+                    const rawEntryMode = values[0];
+                    // Some dates might come in as YYYY-MM-DD from raw internal or DD/MM/YYYY from UI... Excel export uses the raw internal YYYY-MM-DD currently for EntryDate in our code (line 354: record.entryDate). Let's be safe.
+                    // Wait, our backupCSV exports: record.entryDate (YYYY-MM-DD), record.rentStart (YYYY-MM-DD). Perfect.
+
+                    const tenantName = values[1].replace(/^"|"$/g, '').replace(/""/g, '"');
+                    const tenantId = values[2].replace(/^"|"$/g, '').replace(/""/g, '"');
+                    const amountPaidStr = values[5].replace(/[^0-9.-]+/g, ""); // Strip " VND" or quotes
+
+                    importedRecords.push({
+                        id: (timestamp + index).toString(),
+                        entryDate: values[0].replace(/^"|"$/g, ''),
+                        tenantName: tenantName,
+                        tenantId: tenantId,
+                        rentStart: values[3].replace(/^"|"$/g, ''),
+                        rentEnd: values[4].replace(/^"|"$/g, ''),
+                        amountPaid: parseFloat(amountPaidStr) || 0
+                    });
+                }
+            });
+
+            if (importedRecords.length > 0) {
+                let existingRecords = getRecords();
+                // To prevent duplicates if they just downloaded and uploaded, we could check IDs, 
+                // but since IDs are generated locally, merging everything is safest for a strict "restore".
+                const finalRecords = [...existingRecords, ...importedRecords];
+                saveRecords(finalRecords);
+                renderRecords();
+
+                document.getElementById('toast-icon').innerHTML = ICONS.circleCheck;
+                document.getElementById('toast-message').textContent = `Successfully imported ${importedRecords.length} records!`;
+                showToast();
+            } else {
+                alert('No valid records found to import.');
+            }
+        };
+
+        reader.readAsText(file);
+        // Reset input so the same file can be selected again if needed
+        e.target.value = '';
     }
 
     // Export to PDF
