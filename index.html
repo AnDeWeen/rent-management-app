@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RentTrack Pro | Management Dashboard</title>
+    <meta name="description"
+        content="A simple and elegant application to manage rent records securely in your browser.">
+    <!-- Favicon SVG Base64 (Building Icon) -->
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%232563eb%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><rect x=%224%22 y=%222%22 width=%2216%22 height=%2220%22 rx=%222%22 ry=%222%22></rect><path d=%22M9 22v-4h6v4%22></path><path d=%22M8 6h.01%22></path><path d=%22M16 6h.01%22></path><path d=%22M12 6h.01%22></path><path d=%22M12 10h.01%22></path><path d=%22M12 14h.01%22></path><path d=%22M16 10h.01%22></path><path d=%22M16 14h.01%22></path><path d=%22M8 10h.01%22></path><path d=%22M8 14h.01%22></path></svg>">
+    <!-- jsPDF and AutoTable locally for offline support -->
+    <script src="libs/jspdf.umd.min.js"></script>
+    <script src="libs/jspdf.plugin.autotable.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Brand Header -->
+    <div class="brand-header">
+        <div class="brand-logo">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
+                <path d="M9 22v-4h6v4"></path>
+                <path d="M8 6h.01"></path>
+                <path d="M16 6h.01"></path>
+                <path d="M12 6h.01"></path>
+                <path d="M12 10h.01"></path>
+                <path d="M12 14h.01"></path>
+                <path d="M16 10h.01"></path>
+                <path d="M16 14h.01"></path>
+                <path d="M8 10h.01"></path>
+                <path d="M8 14h.01"></path>
+            </svg>
+            <span class="brand-name">RentTrack</span>
+        </div>
+        <div class="theme-controls">
+            <button id="theme-toggle" class="theme-btn" title="Toggle Dark/Light Mode">
+                <span id="theme-icon-container">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </span>
+            </button>
+            <div class="color-picker-group">
+                <button class="color-btn active" data-color="blue" title="Blue Theme"></button>
+                <button class="color-btn" data-color="green" title="Green Theme"></button>
+                <button class="color-btn" data-color="purple" title="Purple Theme"></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <header class="page-header">
+            <h1>Management Dashboard</h1>
+            <p class="subtitle">Securely track and manage your rent payments</p>
+        </header>
+
+        <main>
+            <section class="form-section card">
+                <form id="rent-form">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="entry-date">Entry Date</label>
+                            <input type="date" id="entry-date" max="9999-12-31" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="tenant-name">Tenant Name</label>
+                            <input type="text" id="tenant-name" placeholder="Enter tenant name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="tenant-id">Tenant ID (CCCD)</label>
+                            <input type="text" id="tenant-id" placeholder="Optional ID number">
+                        </div>
+                        <div class="form-group">
+                            <label for="rent-start">Rent Start Date</label>
+                            <input type="text" id="rent-start" class="date-input" placeholder="DD/MM/YYYY"
+                                maxlength="10" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="rent-end">Rent End Date</label>
+                            <input type="text" id="rent-end" class="date-input" placeholder="DD/MM/YYYY" maxlength="10"
+                                required>
+                        </div>
+                        <div class="form-group">
+                            <label for="amount-paid">Amount Paid (VND)</label>
+                            <input type="number" id="amount-paid" placeholder="Enter amount" min="0" required>
+                        </div>
+                    </div>
+                    <div class="form-actions" style="display: flex; gap: 1rem; justify-content: flex-end;">
+                        <button type="submit" class="btn btn-primary" id="save-btn">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg> Save Record
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="table-section card">
+                <div class="table-header-actions">
+                    <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                        <h2>Rent Records</h2>
+                        <div style="position: relative; display: flex; align-items: center;">
+                            <svg style="position: absolute; left: 0.5rem; color: var(--text-muted);"
+                                xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                            <input type="text" id="search-input" class="search-input" placeholder="Search tenant..."
+                                style="padding-left: 2rem;">
+                        </div>
+                        <select id="sort-select" class="sort-dropdown">
+                            <option value="date-desc">Newest First</option>
+                            <option value="date-asc">Oldest First</option>
+                            <option value="name-asc">Tenant (A-Z)</option>
+                            <option value="name-desc">Tenant (Z-A)</option>
+                            <option value="amount-desc">Amount (Highest)</option>
+                            <option value="amount-asc">Amount (Lowest)</option>
+                        </select>
+                    </div>
+                    <div class="header-buttons" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <button id="backup-btn" class="btn btn-secondary">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg> CSV
+                        </button>
+                        <button id="export-pdf-btn" class="btn btn-secondary"
+                            style="background-color: var(--danger-color); box-shadow: 0 2px 4px rgba(239, 68, 68, 0.1);">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
+                                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="16" y1="13" x2="8" y2="13"></line>
+                                <line x1="16" y1="17" x2="8" y2="17"></line>
+                                <polyline points="10 9 9 9 8 9"></polyline>
+                            </svg> PDF
+                        </button>
+                    </div>
+                </div>
+                <div class="table-wrapper">
+                    <table id="rent-table">
+                        <thead>
+                            <tr>
+                                <th>Entry Date</th>
+                                <th>Tenant Name</th>
+                                <th>Tenant ID</th>
+                                <th>Rent Start Date</th>
+                                <th>Rent End Date</th>
+                                <th class="text-right">Amount of Rent Paid</th>
+                                <th class="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rent-table-body">
+                            <!-- Dynamic rows will be inserted here -->
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="5" class="text-right footer-label font-bold text-muted">Total:</td>
+                                <td colspan="2" class="text-highlight font-bold" id="total-amount">0 VND</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden">
+        <span id="toast-icon"></span> <span id="toast-message">Record Saved!</span>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
